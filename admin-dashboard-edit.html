@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit Record – SIREHCARE</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js"></script>
+  <script src="js/nav.js"></script>
+</head>
+<body>
+
+<main class="page-content">
+  <div style="margin-bottom:20px;">
+    <a href="admin-dashboard.html" class="btn btn-outline btn-sm">← Back to Dashboard</a>
+  </div>
+
+  <h1 class="page-title">Edit Record</h1>
+  <p class="page-subtitle">Update or remove this maintenance entry.</p>
+
+  <div class="card" style="max-width:560px;">
+    <h2 class="card-title">Record Details</h2>
+
+    <div id="alertBox"></div>
+    <div id="notFound" style="display:none;" class="alert alert-error">Record not found.</div>
+
+    <form id="editForm" onsubmit="handleUpdate(event)" style="display:none;">
+
+      <div class="form-group">
+        <label class="form-label" for="activity">Activity Type</label>
+        <select id="activity" class="form-control" required>
+          <option value="">— Select —</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="plot">Plot</label>
+        <select id="plot" class="form-control" required onchange="refreshLocations()">
+          <option value="">— Select —</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="location">Location</label>
+        <select id="location" class="form-control" required>
+          <option value="">— Select —</option>
+        </select>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div class="form-group">
+          <label class="form-label" for="date">Date</label>
+          <input id="date" class="form-control" type="date" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="time">Time</label>
+          <input id="time" class="form-control" type="time" required>
+        </div>
+      </div>
+
+      <div id="imagePreviewWrap" class="form-group" style="display:none;">
+        <label class="form-label">Current Image</label>
+        <img id="imagePreview" src="" style="max-width:200px;border-radius:8px;display:block;">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="remarks">Remarks</label>
+        <input id="remarks" class="form-control" type="text" required>
+      </div>
+
+      <div style="display:flex;gap:12px;margin-top:8px;flex-wrap:wrap;">
+        <button type="submit" class="btn btn-primary">Update Record</button>
+        <button type="button" class="btn btn-danger" onclick="handleDelete()">Delete Record</button>
+      </div>
+    </form>
+  </div>
+</main>
+
+<footer class="site-footer">SIREHCARE &mdash; Sireh Park Tree Maintenance System</footer>
+
+<script>
+  requireAdmin();
+
+  const params = new URLSearchParams(location.search);
+  const recId  = parseInt(params.get('id'));
+  let rec      = null;
+
+  function refreshLocations(preselect) {
+    const plotId = parseInt(document.getElementById('plot').value);
+    const sel    = document.getElementById('location');
+    sel.innerHTML = '<option value="">— Select —</option>';
+    if (!plotId) return;
+    getLocationsForPlot(plotId).forEach(l => {
+      const selected = (preselect ? l.id === preselect : false) ? 'selected' : '';
+      sel.insertAdjacentHTML('beforeend', `<option value="${l.id}" ${selected}>${l.name}</option>`);
+    });
+  }
+
+  function init() {
+    rec = getRecord(recId);
+    if (!rec) { document.getElementById('notFound').style.display = 'block'; return; }
+
+    // Populate activity dropdown
+    ACTIVITIES.forEach(a => {
+      document.getElementById('activity').insertAdjacentHTML('beforeend',
+        `<option value="${a.id}" ${a.id === rec.activityId ? 'selected' : ''}>${a.name}</option>`);
+    });
+
+    // Populate plot dropdown
+    PLOTS.forEach(p => {
+      document.getElementById('plot').insertAdjacentHTML('beforeend',
+        `<option value="${p.id}" ${p.id === rec.plotId ? 'selected' : ''}>${p.name}</option>`);
+    });
+
+    // Populate location dropdown
+    refreshLocations(rec.locationId);
+
+    document.getElementById('date').value    = rec.date;
+    document.getElementById('time').value    = rec.time;
+    document.getElementById('remarks').value = rec.remarks;
+
+    if (rec.image) {
+      document.getElementById('imagePreview').src = rec.image;
+      document.getElementById('imagePreviewWrap').style.display = 'block';
+    }
+
+    document.getElementById('editForm').style.display = 'block';
+  }
+
+  function handleUpdate(e) {
+    e.preventDefault();
+    updateRecord(recId, {
+      activityId: parseInt(document.getElementById('activity').value),
+      plotId:     parseInt(document.getElementById('plot').value),
+      locationId: parseInt(document.getElementById('location').value),
+      date:       document.getElementById('date').value,
+      time:       document.getElementById('time').value,
+      remarks:    document.getElementById('remarks').value,
+    });
+    document.getElementById('alertBox').innerHTML =
+      '<div class="alert alert-success">✅ Record has been updated.</div>';
+    setTimeout(() => location.href = 'admin-dashboard.html', 1500);
+  }
+
+  function handleDelete() {
+    if (!confirm('Confirm: delete this record permanently?')) return;
+    deleteRecord(recId);
+    alert('Record deleted!');
+    location.href = 'admin-dashboard.html';
+  }
+
+  init();
+</script>
+</body>
+</html>

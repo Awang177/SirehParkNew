@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Login – SIREHCARE</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js"></script>
+  <script src="js/nav.js"></script>
+</head>
+<body>
+
+<div class="login-wrap">
+  <div class="card login-card">
+    <div class="login-header">
+      <div class="icon">👤</div>
+      <h2>User Login</h2>
+      <p>Sign in to log maintenance activities</p>
+    </div>
+
+    <div class="demo-hint">
+      <strong>Demo credentials:</strong><br>
+      User ID: <code>user1</code> &nbsp;|&nbsp; Password: <code>password123</code>
+    </div>
+
+    <div id="alertBox"></div>
+
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label class="form-label" for="userId">User ID</label>
+        <input id="userId" class="form-control" type="text" placeholder="Enter your user ID" required autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input id="password" class="form-control" type="password" placeholder="••••••••" required autocomplete="current-password">
+      </div>
+      <div class="form-group" style="margin-top:24px;">
+        <button type="submit" class="btn btn-primary" style="width:100%">Sign In</button>
+      </div>
+    </form>
+
+    <p style="text-align:center; font-size:13px; color:var(--text-light); margin-top:16px;">
+      Admin? <a href="admin-login.html" style="color:var(--green-mid);">Admin Login →</a>
+    </p>
+  </div>
+</div>
+
+<footer class="site-footer">SIREHCARE &mdash; Sireh Park Tree Maintenance System</footer>
+
+<script>
+  // Redirect if already logged in
+  const s = getSession();
+  if (s && s.role === 'user') location.href = 'user-dashboard.html';
+
+  function handleLogin(e) {
+    e.preventDefault();
+    const userId   = document.getElementById('userId').value.trim();
+    const password = document.getElementById('password').value;
+    const box      = document.getElementById('alertBox');
+
+    if (loginUser(userId, password)) {
+      location.href = 'user-dashboard.html';
+    } else {
+      box.innerHTML = '<div class="alert alert-error">Incorrect User ID or Password.</div>';
+    }
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFC Read – SIREHCARE</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js"></script>
+  <script src="js/nav.js"></script>
+</head>
+<body>
+
+<main class="page-content">
+  <h1 class="page-title">Web NFC – Read Tag</h1>
+  <p class="page-subtitle">
+    Scan an NFC tag to automatically import a maintenance record.
+    Requires <strong>Chrome on Android</strong>.
+  </p>
+
+  <div style="display:flex;gap:16px;margin-bottom:28px;flex-wrap:wrap;">
+    <a href="nfc-read.html"  class="btn btn-primary">📖 Read NFC</a>
+    <a href="nfc-write.html" class="btn btn-outline">✏️ Write NFC</a>
+  </div>
+
+  <div class="card" style="max-width:560px;">
+    <h2 class="card-title">Scan NFC Tag</h2>
+
+    <div id="browserWarn" class="alert alert-info" style="display:none;">
+      Web NFC is not available. Use <strong>Chrome on Android</strong>.
+    </div>
+
+    <p style="font-size:14px;color:var(--text-mid);margin-bottom:20px;">
+      Press <strong>Scan</strong>, then hold an NFC tag to your device.
+      The tag data will be parsed and saved automatically.
+    </p>
+
+    <button id="scanButton" class="btn btn-primary" style="font-size:15px;padding:12px 28px;">
+      📡 Scan NFC Tag
+    </button>
+
+    <h3 style="margin-top:24px;font-size:14px;letter-spacing:0.5px;color:var(--text-mid);text-transform:uppercase;">Output Log</h3>
+    <pre id="log" class="nfc-log">Ready. Press Scan to begin…
+</pre>
+  </div>
+</main>
+
+<footer class="site-footer">SIREHCARE &mdash; Sireh Park Tree Maintenance System</footer>
+
+<script>
+  function log(msg) {
+    const el = document.getElementById('log');
+    el.textContent += msg + '\n';
+    el.scrollTop = el.scrollHeight;
+  }
+
+  if (!('NDEFReader' in window)) {
+    document.getElementById('browserWarn').style.display = 'block';
+  }
+
+  document.getElementById('scanButton').addEventListener('click', async () => {
+    log('User clicked Scan…');
+    if (!('NDEFReader' in window)) {
+      log('ERROR: Web NFC not available. Use Chrome on Android.');
+      return;
+    }
+
+    try {
+      const ndef = new NDEFReader();
+      await ndef.scan();
+      log('> Scan started. Hold a tag to your device.');
+
+      ndef.addEventListener('readingerror', () => log('Cannot read tag. Try another one?'));
+
+      ndef.addEventListener('reading', ({ message, serialNumber }) => {
+        log(`> Serial Number: ${serialNumber}`);
+        log(`> Records: ${message.records.length}`);
+
+        for (const record of message.records) {
+          const text  = new TextDecoder(record.encoding).decode(record.data);
+          const parts = text.split('||');
+          log(`> Raw: ${text}`);
+
+          if (parts.length >= 5) {
+            const [activityId, plotId, locationId, date, time, remarks = ''] = parts;
+            const existing = getRecords().find(r =>
+              r.activityId === +activityId && r.plotId === +plotId &&
+              r.locationId === +locationId && r.date === date &&
+              r.time === time && r.remarks === remarks
+            );
+
+            if (existing) {
+              log('> Result: Record already exists — skipped.');
+            } else {
+              addRecord({ activityId: +activityId, plotId: +plotId, locationId: +locationId, date, time, remarks, image: '' });
+              log('> Result: Record saved successfully ✅');
+            }
+          } else {
+            log('> Warning: Unexpected tag format.');
+          }
+        }
+      });
+    } catch (err) {
+      log('ERROR: ' + err);
+    }
+  });
+</script>
+</body>
+</html>

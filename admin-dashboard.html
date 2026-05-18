@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard – SIREHCARE</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js"></script>
+  <script src="js/nav.js"></script>
+  <!-- SheetJS for Excel export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- jsPDF for PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+
+<main class="page-content">
+  <h1 class="page-title">Admin Dashboard</h1>
+  <p class="page-subtitle">View and manage all maintenance records.</p>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+      <h2 class="card-title" style="margin:0;border:none;padding:0;">Maintenance Records</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-gold btn-sm" onclick="downloadPDF()">⬇ Download PDF</button>
+        <button class="btn btn-outline btn-sm" onclick="downloadExcel()">⬇ Download Excel</button>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table" id="recordsTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Plot</th>
+            <th>Activity</th>
+            <th>Location</th>
+            <th>Date / Time</th>
+            <th>Remarks</th>
+            <th>Image</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text-light);">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="emptyMsg" style="display:none;text-align:center;padding:40px;color:var(--text-light);">
+      No records found yet. Field users can add records via the User Dashboard.
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">SIREHCARE &mdash; Sireh Park Tree Maintenance System</footer>
+
+<script>
+  requireAdmin();
+
+  function renderTable() {
+    const records = getRecords();
+    const tbody   = document.getElementById('tableBody');
+
+    if (!records.length) {
+      tbody.innerHTML = '';
+      document.getElementById('emptyMsg').style.display = 'block';
+      return;
+    }
+
+    tbody.innerHTML = records.map((rec, i) => {
+      const plot     = getPlot(rec.plotId);
+      const activity = getActivity(rec.activityId);
+      const location = getLocation(rec.locationId);
+      const imgHtml  = rec.image
+        ? `<img src="${rec.image}" style="width:70px;height:50px;object-fit:cover;border-radius:6px;">`
+        : `<span style="color:var(--text-light);font-size:12px;">—</span>`;
+      return `
+        <tr>
+          <td>${i + 1}</td>
+          <td><span class="badge badge-green">${plot.name || '—'}</span></td>
+          <td>${activity.name || '—'}</td>
+          <td>${location.name || '—'}</td>
+          <td style="white-space:nowrap;">${fmtDate(rec.date)}<br><span style="color:var(--text-light);font-size:12px;">${fmtTime(rec.time)}</span></td>
+          <td>${rec.remarks || '—'}</td>
+          <td>${imgHtml}</td>
+          <td><a href="admin-dashboard-edit.html?id=${rec.id}" class="btn btn-outline btn-sm">Edit</a></td>
+        </tr>`;
+    }).join('');
+  }
+
+  function downloadExcel() {
+    const records = getRecords();
+    const rows = [['No.', 'Plot Number', 'Activity', 'Location', 'Date/Time', 'Remarks']];
+    records.forEach((rec, i) => {
+      rows.push([
+        i + 1,
+        getPlot(rec.plotId).name || '—',
+        getActivity(rec.activityId).name || '—',
+        getLocation(rec.locationId).name || '—',
+        `${fmtDate(rec.date)} ${fmtTime(rec.time)}`,
+        rec.remarks || '—',
+      ]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Maintenance');
+    XLSX.writeFile(wb, `SIREHCARE-Report-${new Date().toISOString().slice(0,10)}.xlsx`);
+  }
+
+  function downloadPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc  = new jsPDF();
+    const date = new Date().toLocaleDateString('en-GB', { day:'2-digit', month:'long', year:'numeric' }).toUpperCase();
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.text('SIREH PARK TREE MAINTENANCE', doc.internal.pageSize.width / 2, 18, { align: 'center' });
+    doc.setFontSize(11);
+    doc.text('MAINTENANCE REPORT', doc.internal.pageSize.width / 2, 25, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text(`REPORT DATE: ${date}`, 14, 34);
+
+    const records = getRecords();
+    const body = records.map((rec, i) => [
+      i + 1,
+      getPlot(rec.plotId).name || '—',
+      getActivity(rec.activityId).name || '—',
+      getLocation(rec.locationId).name || '—',
+      `${fmtDate(rec.date)} ${fmtTime(rec.time)}`,
+      rec.remarks || '—',
+    ]);
+
+    doc.autoTable({
+      startY: 40,
+      head: [['No.', 'Plot', 'Activity', 'Location', 'Date/Time', 'Remarks']],
+      body,
+      styles:     { fontSize: 9 },
+      headStyles: { fillColor: [26, 58, 42], textColor: [232, 213, 163] },
+      alternateRowStyles: { fillColor: [247, 243, 236] },
+    });
+
+    doc.save(`SIREHCARE-Report-${new Date().toISOString().slice(0,10)}.pdf`);
+  }
+
+  renderTable();
+</script>
+</body>
+</html>
